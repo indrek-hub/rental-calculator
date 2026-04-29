@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Avrame Rental Cabin Calculator — Prototype</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #fafaf7;
+    --card: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --line: #e6e6e0;
+    --accent: #f5b417;
+    --accent-soft: #fff4d1;
+    --good: #2e8b57;
+    --bad: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px; line-height: 1.45;
+  }
+  .container { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; }
+  header h1 {
+    font-size: 26px; margin: 0 0 4px 0; font-weight: 600; letter-spacing: -0.01em;
+  }
+  header p.lead { color: var(--muted); margin: 0 0 22px 0; font-size: 14px; }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin: 0 0 14px 0; font-weight: 600;
+  }
+  .card h2 .hint { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+
+  label.row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; margin: 10px 0;
+  }
+  label.row > .name { color: var(--ink); flex: 0 0 auto; min-width: 130px; font-size: 14px; }
+  label.row > .control { flex: 1; display: flex; align-items: center; gap: 10px; }
+  label.row input[type="range"] { flex: 1; }
+  label.row input[type="number"], label.row select {
+    width: 110px; padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; background: #fff;
+    text-align: right;
+  }
+  label.row select { text-align: left; }
+
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: #7a5a00;
+    font-size: 12px; font-weight: 500;
+  }
+
+  .top-row { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; align-items: end; }
+  @media (max-width: 700px) { .top-row { grid-template-columns: 1fr; } }
+  .top-row .field { display: flex; flex-direction: column; gap: 4px; }
+  .top-row .field span.lbl { font-size: 12px; color: var(--muted); }
+  .top-row select {
+    width: 100%; padding: 9px 10px;
+    border: 1px solid var(--line); border-radius: 6px;
+    font: inherit; background: #fff;
+  }
+
+  .model-summary {
+    margin-top: 12px; padding: 10px 12px;
+    background: #faf7ee; border: 1px dashed var(--line);
+    border-radius: 8px; font-size: 13px; color: #444;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .model-summary div span.k { color: var(--muted); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .model-summary div span.v { font-weight: 600; color: var(--ink); }
+
+  .mode-toggle { display: flex; gap: 6px; background: #f1efe8; padding: 4px; border-radius: 8px; width: fit-content; margin-bottom: 6px; }
+  .mode-toggle button {
+    border: none; background: transparent; padding: 6px 14px;
+    border-radius: 6px; cursor: pointer; font: inherit; color: var(--muted);
+  }
+  .mode-toggle button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+
+  details.breakdown { margin-top: 8px; }
+  details.breakdown summary {
+    cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0;
+    user-select: none;
+  }
+  details.breakdown summary:hover { color: var(--ink); }
+  details.breakdown[open] summary { color: var(--ink); margin-bottom: 6px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 700px) { .kpis { grid-template-columns: 1fr; } }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .kpi .value { font-size: 30px; font-weight: 600; margin-top: 6px; letter-spacing: -0.01em; }
+  .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .kpi.good .value { color: var(--good); }
+  .kpi.bad .value { color: var(--bad); }
+  .kpi.featured { background: var(--accent-soft); border-color: #ecd28a; }
+
+  .chart-card { margin-top: 18px; }
+  .footnote { color: var(--muted); font-size: 12px; margin-top: 18px; line-height: 1.5; }
+
+  .summary-line {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 18px;
+    margin-top: 8px; font-size: 13px;
+  }
+  .summary-line .k { color: var(--muted); }
+  .summary-line .v { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .badge-warn {
+    display: inline-block; background: #fff4d1; color: #7a5a00;
+    padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 6px;
+  }
+
+  /* slider styling */
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; height: 4px;
+    background: #e0ddd2; border-radius: 2px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid #fff;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Rental cabin profitability calculator <span class="pill">prototype</span></h1>
+    <p class="lead">Pick an Avrame model, set your assumptions, and see breakeven, ROI, and 10-year cashflow. All numbers are editable.</p>
+  </header>
+
+  <!-- TOP: model + currency -->
+  <div class="card" style="margin-bottom: 18px;">
+    <h2>Model &amp; currency</h2>
+    <div class="top-row">
+      <div class="field">
+        <span class="lbl">Avrame model</span>
+        <select id="modelSelect"></select>
+      </div>
+      <div class="field">
+        <span class="lbl">Currency</span>
+        <select id="currencySelect">
+          <option value="EUR">€ EUR — Euro</option>
+          <option value="USD">$ USD — US Dollar</option>
+          <option value="GBP">£ GBP — British Pound</option>
+          <option value="AUD">A$ AUD — Australian Dollar</option>
+          <option value="CAD">C$ CAD — Canadian Dollar</option>
+          <option value="SEK">kr SEK — Swedish Krona</option>
+          <option value="NOK">kr NOK — Norwegian Krone</option>
+        </select>
+      </div>
+    </div>
+    <div class="model-summary" id="modelSummary"></div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div>
+      <!-- MODE -->
+      <div class="card" style="margin-bottom: 18px;">
+        <h2>Calculation mode</h2>
+        <div class="mode-toggle" id="modeToggle">
+          <button data-mode="free" class="active">Free</button>
+          <button data-mode="solve">Solve for breakeven</button>
+        </div>
+        <div id="solveControls" style="display:none; margin-top: 10px;">
+          <label class="row">
+            <span class="name">Target breakeven</span>
+            <span class="control">
+              <input type="range" id="targetBreakeven" min="2" max="20" step="0.5" value="7" />
+              <input type="number" id="targetBreakevenNum" min="1" max="30" step="0.5" value="7" />
+              <span style="color:var(--muted); font-size:13px;">years</span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="name">Solve for</span>
+            <span class="control">
+              <select id="solveFor" style="width:100%;">
+                <option value="adr">Required nightly rate</option>
+                <option value="occ">Required occupancy</option>
+                <option value="invest">Maximum investment</option>
+              </select>
+            </span>
+          </label>
+          <p style="color:var(--muted); font-size:13px; margin: 6px 0 0;">
+            The chosen field is computed automatically from the others. Other sliders move it; it doesn't move them.
+          </p>
+        </div>
+      </div>
+
+      <!-- INVESTMENT -->
+      <div class="card" style="margin-bottom: 18px;">
+        <h2>Investment <span class="hint" id="investTotalLabel"></span></h2>
+        <label class="row">
+          <span class="name">Total investment</span>
+          <span class="control">
+            <input type="range" id="investmentRange" min="20000" max="500000" step="500" value="120000" />
+            <input type="number" id="investmentNum" min="0" step="500" value="120000" />
+          </span>
+        </label>
+        <details class="breakdown">
+          <summary>Breakdown — kit, transport, foundation, etc.</summary>
+          <label class="row">
+            <span class="name">Kit price</span>
+            <span class="control"><input type="number" id="invKit" step="500" /></span>
+          </label>
+          <label class="row">
+            <span class="name">Transport to site</span>
+            <span class="control"><input type="number" id="invTransport" step="100" value="8000" /></span>
+          </label>
+          <label class="row">
+            <span class="name">Foundation</span>
+            <span class="control"><input type="number" id="invFoundation" step="500" value="15000" /></span>
+          </label>
+          <label class="row">
+            <span class="name">HVAC</span>
+            <span class="control"><input type="number" id="invHvac" step="500" value="10000" /></span>
+          </label>
+          <label class="row">
+            <span class="name">Assembly / labor</span>
+            <span class="control"><input type="number" id="invAssembly" step="500" value="12000" /></span>
+          </label>
+          <label class="row">
+            <span class="name">Insulation &amp; local materials</span>
+            <span class="control"><input type="number" id="invInsulation" step="500" value="15000" /></span>
+          </label>
+          <label class="row">
+            <span class="name">Furnishing</span>
+            <span class="control"><input type="number" id="invFurnishing" step="500" value="20000" /></span>
+          </label>
+          <p style="color:var(--muted); font-size:13px; margin: 6px 0 0;">
+            Edit any line and the total updates. Move the slider above and the kit line absorbs the difference (so foundation, transport etc. stay where you set them).
+          </p>
+        </details>
+      </div>
+
+      <!-- REVENUE -->
+      <div class="card" style="margin-bottom: 18px;">
+        <h2>Revenue</h2>
+        <label class="row">
+          <span class="name">Nightly rate</span>
+          <span class="control">
+            <input type="range" id="adrRange" min="20" max="600" step="1" value="170" />
+            <input type="number" id="adrNum" min="0" step="1" value="170" />
+          </span>
+        </label>
+        <label class="row">
+          <span class="name">Occupancy</span>
+          <span class="control">
+            <input type="range" id="occRange" min="0" max="30" step="0.5" value="18" />
+            <input type="number" id="occNum" min="0" max="31" step="0.5" value="18" />
+            <span style="color:var(--muted); font-size:13px;">nights/mo</span>
+          </span>
+        </label>
+        <div class="summary-line">
+          <div class="k">Annual revenue</div>
+          <div class="v" id="annualRevenueOut">—</div>
+          <div class="k">Implied yearly nights</div>
+          <div class="v" id="yearlyNightsOut">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <!-- OPERATING COSTS -->
+      <div class="card" style="margin-bottom: 18px;">
+        <h2>Operating costs <span class="hint">monthly unless noted</span></h2>
+        <label class="row">
+          <span class="name">Marketing</span>
+          <span class="control"><input type="number" id="opMarketing" step="10" value="100" /></span>
+        </label>
+        <label class="row">
+          <span class="name">Platform fees</span>
+          <span class="control">
+            <input type="number" id="opPlatformPct" step="0.5" min="0" max="50" value="15" style="width:80px;" />
+            <span style="color:var(--muted); font-size:13px;">% of revenue</span>
+          </span>
+        </label>
+        <label class="row">
+          <span class="name">Cleaning</span>
+          <span class="control"><input type="number" id="opCleaning" step="10" value="120" /></span>
+        </label>
+        <label class="row">
+          <span class="name">Maintenance / mgmt</span>
+          <span class="control"><input type="number" id="opMaintenance" step="10" value="200" /></span>
+        </label>
+        <label class="row">
+          <span class="name">Local taxes</span>
+          <span class="control"><input type="number" id="opTaxes" step="10" value="100" /></span>
+        </label>
+        <label class="row">
+          <span class="name">Utilities</span>
+          <span class="control"><input type="number" id="opUtilities" step="10" value="150" /></span>
+        </label>
+        <div class="summary-line">
+          <div class="k">Annual operating cost</div>
+          <div class="v" id="annualOpOut">—</div>
+          <div class="k">Annual net (rev − op)</div>
+          <div class="v" id="annualNetOut">—</div>
+        </div>
+      </div>
+
+      <!-- HORIZON -->
+      <div class="card">
+        <h2>Time horizon</h2>
+        <label class="row">
+          <span class="name">Project length</span>
+          <span class="control">
+            <input type="range" id="horizonRange" min="3" max="25" step="1" value="10" />
+            <input type="number" id="horizonNum" min="1" max="40" step="1" value="10" />
+            <span style="color:var(--muted); font-size:13px;">years</span>
+          </span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <h2 style="margin: 26px 0 10px; font-size: 16px;">Outcome</h2>
+  <div class="kpis">
+    <div class="kpi featured">
+      <div class="label">Years to breakeven</div>
+      <div class="value" id="kpiBreakeven">—</div>
+      <div class="sub" id="kpiBreakevenSub">cumulative cashflow turns positive</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Annual ROI</div>
+      <div class="value" id="kpiRoi">—</div>
+      <div class="sub">net annual profit ÷ total investment</div>
+    </div>
+    <div class="kpi">
+      <div class="label"><span id="kpiHorizonLabel">10-year</span> profit / loss</div>
+      <div class="value" id="kpiProfit">—</div>
+      <div class="sub" id="kpiProfitSub">cumulative cashflow at end of horizon</div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card chart-card">
+    <h2>Cumulative cashflow</h2>
+    <canvas id="chart" height="120"></canvas>
+  </div>
+
+  <p class="footnote">
+    Kit price defaults are estimates anchored to the TRIO 75 reference (€62,288) and scaled by series and length — confirm exact pricing with Avrame for any specific build.
+    Simple model: no inflation, no financing, no tax on profit, no vacancy seasonality. Operating costs are flat monthly.
+    Currency switching converts the stored EUR defaults at fixed reference rates; once you change a number it stays as you set it.
+  </p>
+</div>
+
+<script>
+// ========== MODEL CATALOG ==========
+const MODELS = [
+  { id: "solo33",  series: "SOLO+", name: "SOLO+ 33",  length: 3.3,  area: 13,   bedrooms: "studio + loft",        sleeps: 2, kit: 9240 },
+  { id: "solo50",  series: "SOLO+", name: "SOLO+ 50",  length: 5.0,  area: 22,   bedrooms: "1 (loft)",              sleeps: 2, kit: 14000 },
+  { id: "solo75",  series: "SOLO+", name: "SOLO+ 75",  length: 7.5,  area: 34,   bedrooms: "1 + loft nook",         sleeps: 3, kit: 21000 },
+  { id: "solo100", series: "SOLO+", name: "SOLO+ 100", length: 10.0, area: 38,   bedrooms: "1 + loft",              sleeps: 4, kit: 28000 },
+  { id: "duo57",   series: "DUO",   name: "DUO 57",    length: 5.7,  area: 30,   bedrooms: "studio + sleeping loft", sleeps: 3, kit: 31350 },
+  { id: "duo75",   series: "DUO",   name: "DUO 75",    length: 7.5,  area: 50,   bedrooms: "1 + loft",              sleeps: 4, kit: 41250 },
+  { id: "duo100",  series: "DUO",   name: "DUO 100",   length: 10.0, area: 70,   bedrooms: "2 + loft",              sleeps: 5, kit: 55000 },
+  { id: "duo120",  series: "DUO",   name: "DUO 120",   length: 12.0, area: 85,   bedrooms: "2 + loft",              sleeps: 6, kit: 66000 },
+  { id: "trio57",  series: "TRIO",  name: "TRIO 57",   length: 5.7,  area: 55,   bedrooms: "2 (small)",             sleeps: 4, kit: 47310 },
+  { id: "trio75",  series: "TRIO",  name: "TRIO 75",   length: 7.5,  area: 85,   bedrooms: "1 ground + 2 upper",    sleeps: 5, kit: 62288 },
+  { id: "trio100", series: "TRIO",  name: "TRIO 100",  length: 10.0, area: 95,   bedrooms: "3",                     sleeps: 6, kit: 83000 },
+  { id: "trio120", series: "TRIO",  name: "TRIO 120",  length: 12.0, area: 119,  bedrooms: "2 ground + 2 upper",    sleeps: 7, kit: 99600 },
+  { id: "trio150", series: "TRIO",  name: "TRIO 150",  length: 15.0, area: 141,  bedrooms: "2 ground + upper",      sleeps: 8, kit: 124500 },
+];
+
+// ========== CURRENCY ==========
+// Reference rates for prototype only. EUR is the anchor.
+const CURRENCIES = {
+  EUR: { symbol: "€",  rate: 1.00,  decimals: 0 },
+  USD: { symbol: "$",  rate: 1.07,  decimals: 0 },
+  GBP: { symbol: "£",  rate: 0.85,  decimals: 0 },
+  AUD: { symbol: "A$", rate: 1.65,  decimals: 0 },
+  CAD: { symbol: "C$", rate: 1.45,  decimals: 0 },
+  SEK: { symbol: "kr", rate: 11.4,  decimals: 0 },
+  NOK: { symbol: "kr", rate: 11.6,  decimals: 0 },
+};
+let currentCurrency = "EUR";
+let lastCurrency = "EUR";
+
+function fmtMoney(n) {
+  const cur = CURRENCIES[currentCurrency];
+  if (!isFinite(n)) return "—";
+  const rounded = Math.round(n);
+  const grouped = rounded.toLocaleString("en-US").replace(/,/g, " ");
+  return `${cur.symbol}${grouped}`;
+}
+
+// ========== DOM ==========
+const $ = id => document.getElementById(id);
+const els = {
+  modelSelect: $("modelSelect"),
+  currencySelect: $("currencySelect"),
+  modelSummary: $("modelSummary"),
+  modeToggle: $("modeToggle"),
+  solveControls: $("solveControls"),
+  solveFor: $("solveFor"),
+  targetBreakeven: $("targetBreakeven"),
+  targetBreakevenNum: $("targetBreakevenNum"),
+  investmentRange: $("investmentRange"),
+  investmentNum: $("investmentNum"),
+  investTotalLabel: $("investTotalLabel"),
+  invKit: $("invKit"),
+  invTransport: $("invTransport"),
+  invFoundation: $("invFoundation"),
+  invHvac: $("invHvac"),
+  invAssembly: $("invAssembly"),
+  invInsulation: $("invInsulation"),
+  invFurnishing: $("invFurnishing"),
+  adrRange: $("adrRange"),
+  adrNum: $("adrNum"),
+  occRange: $("occRange"),
+  occNum: $("occNum"),
+  opMarketing: $("opMarketing"),
+  opPlatformPct: $("opPlatformPct"),
+  opCleaning: $("opCleaning"),
+  opMaintenance: $("opMaintenance"),
+  opTaxes: $("opTaxes"),
+  opUtilities: $("opUtilities"),
+  horizonRange: $("horizonRange"),
+  horizonNum: $("horizonNum"),
+  annualRevenueOut: $("annualRevenueOut"),
+  yearlyNightsOut: $("yearlyNightsOut"),
+  annualOpOut: $("annualOpOut"),
+  annualNetOut: $("annualNetOut"),
+  kpiBreakeven: $("kpiBreakeven"),
+  kpiBreakevenSub: $("kpiBreakevenSub"),
+  kpiRoi: $("kpiRoi"),
+  kpiProfit: $("kpiProfit"),
+  kpiProfitSub: $("kpiProfitSub"),
+  kpiHorizonLabel: $("kpiHorizonLabel"),
+};
+
+// ========== STATE ==========
+const state = {
+  mode: "free", // "free" | "solve"
+  solveFor: "adr",
+};
+
+// ========== INIT ==========
+function populateModels() {
+  let lastSeries = null;
+  MODELS.forEach(m => {
+    if (m.series !== lastSeries) {
+      // Optional: could group with optgroup
+    }
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    opt.textContent = `${m.name}  —  ${m.length}m, ${m.area}m², sleeps ${m.sleeps}`;
+    els.modelSelect.appendChild(opt);
+  });
+  els.modelSelect.value = "trio75";
+}
+
+function renderModelSummary(modelId) {
+  const m = MODELS.find(x => x.id === modelId);
+  if (!m) return;
+  els.modelSummary.innerHTML = `
+    <div><span class="k">Length</span><span class="v">${m.length} m</span></div>
+    <div><span class="k">Floor area</span><span class="v">${m.area} m²</span></div>
+    <div><span class="k">Series</span><span class="v">${m.series}</span></div>
+    <div><span class="k">Bedrooms</span><span class="v">${m.bedrooms}</span></div>
+    <div><span class="k">Sleeps</span><span class="v">${m.sleeps}</span></div>
+    <div><span class="k">Est. kit price</span><span class="v">${fmtMoney(toCurrent(m.kit))}</span></div>
+  `;
+}
+function applyModel(modelId) {
+  const m = MODELS.find(x => x.id === modelId);
+  if (!m) return;
+  renderModelSummary(modelId);
+  // Reset kit price to model default in the *current* currency (only when picking a model)
+  els.invKit.value = Math.round(toCurrent(m.kit));
+  recomputeInvestmentTotal();
+  refresh();
+}
+
+function toCurrent(eur) {
+  return eur * CURRENCIES[currentCurrency].rate;
+}
+
+// ========== INVESTMENT BREAKDOWN ==========
+function getBreakdown() {
+  return {
+    kit: +els.invKit.value || 0,
+    transport: +els.invTransport.value || 0,
+    foundation: +els.invFoundation.value || 0,
+    hvac: +els.invHvac.value || 0,
+    assembly: +els.invAssembly.value || 0,
+    insulation: +els.invInsulation.value || 0,
+    furnishing: +els.invFurnishing.value || 0,
+  };
+}
+function sumBreakdown(b) {
+  return b.kit + b.transport + b.foundation + b.hvac + b.assembly + b.insulation + b.furnishing;
+}
+function recomputeInvestmentTotal() {
+  const total = sumBreakdown(getBreakdown());
+  els.investmentRange.value = clamp(total, +els.investmentRange.min, +els.investmentRange.max);
+  els.investmentNum.value = total;
+  els.investTotalLabel.textContent = fmtMoney(total);
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// When the total slider moves, the kit price absorbs the diff so other line items stay where the user set them.
+function applyTotalToKit(newTotal) {
+  const b = getBreakdown();
+  const others = b.transport + b.foundation + b.hvac + b.assembly + b.insulation + b.furnishing;
+  const newKit = Math.max(0, newTotal - others);
+  els.invKit.value = Math.round(newKit);
+  els.investTotalLabel.textContent = fmtMoney(newTotal);
+}
+
+// ========== CALCULATION ==========
+function compute() {
+  const investment = sumBreakdown(getBreakdown());
+  const adr = +els.adrNum.value || 0;
+  const occ = +els.occNum.value || 0;            // nights/month
+  const horizon = +els.horizonNum.value || 10;
+
+  const annualNights = occ * 12;
+  const annualRevenue = adr * annualNights;
+
+  const platformPct = (+els.opPlatformPct.value || 0) / 100;
+  const fixedMonthly =
+    (+els.opMarketing.value || 0) +
+    (+els.opCleaning.value || 0) +
+    (+els.opMaintenance.value || 0) +
+    (+els.opTaxes.value || 0) +
+    (+els.opUtilities.value || 0);
+  const annualFixedOp = fixedMonthly * 12;
+  const annualPlatform = platformPct * annualRevenue;
+  const annualOp = annualFixedOp + annualPlatform;
+
+  const annualNet = annualRevenue - annualOp;
+
+  let breakeven = annualNet > 0 ? investment / annualNet : Infinity;
+  const roiPct = investment > 0 ? (annualNet / investment) * 100 : 0;
+  const horizonProfit = annualNet * horizon - investment;
+
+  return {
+    investment, adr, occ, horizon,
+    annualNights, annualRevenue,
+    annualFixedOp, annualPlatform, annualOp,
+    annualNet, breakeven, roiPct, horizonProfit,
+  };
+}
+
+// ========== SOLVE FOR BREAKEVEN ==========
+function solveForBreakeven() {
+  const target = +els.targetBreakevenNum.value || 7;
+  const fixedMonthly =
+    (+els.opMarketing.value || 0) +
+    (+els.opCleaning.value || 0) +
+    (+els.opMaintenance.value || 0) +
+    (+els.opTaxes.value || 0) +
+    (+els.opUtilities.value || 0);
+  const annualFixedOp = fixedMonthly * 12;
+  const platformPct = (+els.opPlatformPct.value || 0) / 100;
+
+  // Required annual net = investment / target
+  // annualNet = annualRevenue * (1 - platformPct) - annualFixedOp
+  // => annualRevenue = (investment/target + annualFixedOp) / (1 - platformPct)
+  if (state.solveFor === "adr") {
+    const investment = sumBreakdown(getBreakdown());
+    const occ = +els.occNum.value || 0;
+    const annualNights = occ * 12;
+    if (annualNights <= 0 || (1 - platformPct) <= 0) return;
+    const requiredRevenue = (investment / target + annualFixedOp) / (1 - platformPct);
+    const requiredAdr = requiredRevenue / annualNights;
+    setVal(els.adrNum, requiredAdr);
+    setVal(els.adrRange, clamp(requiredAdr, +els.adrRange.min, +els.adrRange.max));
+  } else if (state.solveFor === "occ") {
+    const investment = sumBreakdown(getBreakdown());
+    const adr = +els.adrNum.value || 0;
+    if (adr <= 0 || (1 - platformPct) <= 0) return;
+    const requiredRevenue = (investment / target + annualFixedOp) / (1 - platformPct);
+    const requiredAnnualNights = requiredRevenue / adr;
+    const requiredOcc = requiredAnnualNights / 12;
+    setVal(els.occNum, requiredOcc);
+    setVal(els.occRange, clamp(requiredOcc, +els.occRange.min, +els.occRange.max));
+  } else if (state.solveFor === "invest") {
+    const adr = +els.adrNum.value || 0;
+    const occ = +els.occNum.value || 0;
+    const annualRevenue = adr * occ * 12;
+    const annualNet = annualRevenue * (1 - platformPct) - annualFixedOp;
+    if (annualNet <= 0) return;
+    const maxInvestment = annualNet * target;
+    // Apply by adjusting the kit line so other lines stay
+    applyTotalToKit(maxInvestment);
+    setVal(els.investmentNum, maxInvestment);
+    setVal(els.investmentRange, clamp(maxInvestment, +els.investmentRange.min, +els.investmentRange.max));
+  }
+}
+
+function setVal(el, v) {
+  el.value = Math.round(v * 100) / 100;
+}
+
+// ========== RENDER ==========
+let chart;
+function refresh() {
+  if (state.mode === "solve") solveForBreakeven();
+  recomputeInvestmentTotal();
+  const r = compute();
+
+  els.annualRevenueOut.textContent = fmtMoney(r.annualRevenue);
+  els.yearlyNightsOut.textContent = `${Math.round(r.annualNights)} nights`;
+  els.annualOpOut.textContent = fmtMoney(r.annualOp);
+  els.annualNetOut.textContent = fmtMoney(r.annualNet);
+
+  els.kpiHorizonLabel.textContent = `${r.horizon}-year`;
+
+  if (!isFinite(r.breakeven) || r.annualNet <= 0) {
+    els.kpiBreakeven.textContent = "Never";
+    els.kpiBreakeven.parentElement.classList.add("bad");
+    els.kpiBreakeven.parentElement.classList.remove("good", "featured");
+    els.kpiBreakevenSub.textContent = "annual cashflow is negative";
+  } else {
+    els.kpiBreakeven.textContent = `${r.breakeven.toFixed(1)} yrs`;
+    els.kpiBreakeven.parentElement.classList.remove("bad");
+    els.kpiBreakeven.parentElement.classList.add("featured");
+    els.kpiBreakevenSub.textContent = "cumulative cashflow turns positive";
+  }
+
+  els.kpiRoi.textContent = `${r.roiPct.toFixed(1)} %`;
+
+  els.kpiProfit.textContent = fmtMoney(r.horizonProfit);
+  const profitCard = els.kpiProfit.parentElement;
+  profitCard.classList.remove("good", "bad");
+  if (r.horizonProfit > 0) profitCard.classList.add("good");
+  else if (r.horizonProfit < 0) profitCard.classList.add("bad");
+
+  drawChart(r);
+}
+
+function drawChart(r) {
+  const labels = [];
+  const data = [];
+  for (let y = 0; y <= Math.max(r.horizon, 10); y++) {
+    labels.push(`Y${y}`);
+    data.push(y * r.annualNet - r.investment);
+  }
+  const colors = data.map(v => v >= 0 ? "rgba(46,139,87,0.8)" : "rgba(192,57,43,0.8)");
+
+  if (!chart) {
+    const ctx = document.getElementById("chart").getContext("2d");
+    chart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [{
+          label: "Cumulative cashflow",
+          data,
+          backgroundColor: colors,
+          borderRadius: 4,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => fmtMoney(ctx.parsed.y),
+            },
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => fmtMoney(v) },
+            grid: { color: "rgba(0,0,0,0.05)" },
+          },
+          x: { grid: { display: false } },
+        },
+      },
+    });
+  } else {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = data;
+    chart.data.datasets[0].backgroundColor = colors;
+    chart.update("none");
+  }
+}
+
+// ========== EVENT WIRING ==========
+function pairRangeNumber(rangeEl, numEl, onChange) {
+  rangeEl.addEventListener("input", () => { numEl.value = rangeEl.value; onChange && onChange(); refresh(); });
+  numEl.addEventListener("input", () => {
+    const v = +numEl.value;
+    if (isFinite(v)) {
+      rangeEl.value = clamp(v, +rangeEl.min, +rangeEl.max);
+    }
+    onChange && onChange();
+    refresh();
+  });
+}
+
+function attachOpListeners() {
+  ["opMarketing", "opPlatformPct", "opCleaning", "opMaintenance", "opTaxes", "opUtilities"].forEach(k => {
+    els[k].addEventListener("input", refresh);
+  });
+}
+function attachInvListeners() {
+  ["invKit", "invTransport", "invFoundation", "invHvac", "invAssembly", "invInsulation", "invFurnishing"].forEach(k => {
+    els[k].addEventListener("input", () => { recomputeInvestmentTotal(); refresh(); });
+  });
+}
+
+// Currency conversion: scale all numeric fields when the currency changes.
+function onCurrencyChange() {
+  const newCur = els.currencySelect.value;
+  const oldRate = CURRENCIES[lastCurrency].rate;
+  const newRate = CURRENCIES[newCur].rate;
+  const factor = newRate / oldRate;
+  // Convert all monetary fields. Percentages and counts stay.
+  ["invKit","invTransport","invFoundation","invHvac","invAssembly","invInsulation","invFurnishing",
+   "investmentNum","investmentRange",
+   "adrNum","adrRange",
+   "opMarketing","opCleaning","opMaintenance","opTaxes","opUtilities"].forEach(k => {
+     const el = els[k];
+     if (!el) return;
+     const v = +el.value;
+     if (isFinite(v)) el.value = Math.round(v * factor);
+   });
+  // Adjust slider min/max for investment & ADR proportionally
+  els.investmentRange.min = Math.round(+els.investmentRange.min * factor);
+  els.investmentRange.max = Math.round(+els.investmentRange.max * factor);
+  els.adrRange.min = Math.round(+els.adrRange.min * factor);
+  els.adrRange.max = Math.round(+els.adrRange.max * factor);
+
+  lastCurrency = newCur;
+  currentCurrency = newCur;
+  renderModelSummary(els.modelSelect.value); // re-render summary in new currency without overwriting kit
+  recomputeInvestmentTotal();
+  refresh();
+}
+
+// Mode toggle
+els.modeToggle.querySelectorAll("button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    els.modeToggle.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.mode = btn.dataset.mode;
+    els.solveControls.style.display = state.mode === "solve" ? "block" : "none";
+    refresh();
+  });
+});
+els.solveFor.addEventListener("change", () => { state.solveFor = els.solveFor.value; refresh(); });
+
+// Wire things
+populateModels();
+els.modelSelect.addEventListener("change", () => applyModel(els.modelSelect.value));
+els.currencySelect.addEventListener("change", onCurrencyChange);
+
+pairRangeNumber(els.investmentRange, els.investmentNum, () => {
+  // when total moves, push diff to kit
+  applyTotalToKit(+els.investmentNum.value);
+});
+pairRangeNumber(els.adrRange, els.adrNum);
+pairRangeNumber(els.occRange, els.occNum);
+pairRangeNumber(els.horizonRange, els.horizonNum);
+pairRangeNumber(els.targetBreakeven, els.targetBreakevenNum);
+
+attachInvListeners();
+attachOpListeners();
+
+applyModel("trio75");  // sets kit, runs refresh
+</script>
+</body>
+</html>
